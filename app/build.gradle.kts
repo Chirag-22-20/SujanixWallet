@@ -17,6 +17,11 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+
+        // Payzark test server. Switch to the production URL once Payzark issues it.
+        buildConfigField("String", "PAYZARK_BASE_URL", "\"https://d1ccnsk3t974rc.cloudfront.net\"")
+        // true = run fully offline against the in-app mock backend.
+        buildConfigField("boolean", "USE_MOCK_BACKEND", "false")
     }
 
     buildTypes {
@@ -61,9 +66,12 @@ dependencies {
     implementation(libs.androidx.splashscreen)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
 
     debugImplementation(libs.androidx.ui.tooling)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }

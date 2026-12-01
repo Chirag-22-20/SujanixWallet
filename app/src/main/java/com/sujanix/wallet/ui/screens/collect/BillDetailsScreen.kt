@@ -230,12 +230,12 @@ private fun BillSummaryCard(bill: Bill) {
             }
         }
         Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
-            KeyValueRow("Bill number", bill.billNumber)
-            KeyValueRow("Bill period", bill.billPeriod)
-            KeyValueRow("Units consumed", "${bill.unitsConsumed} kWh")
-            KeyValueRow("Bill date", formatDate(bill.billDate))
+            if (bill.billNumber.isNotEmpty()) KeyValueRow("Bill number", bill.billNumber)
+            bill.billPeriod?.let { KeyValueRow("Bill period", it) }
+            bill.unitsConsumed?.let { KeyValueRow("Units consumed", "$it kWh") }
+            bill.billDate?.let { KeyValueRow("Bill date", formatDate(it)) }
             KeyValueRow("Due date", formatDate(bill.dueDate))
-            KeyValueRow("BBPS fetch ref", bill.fetchRef)
+            bill.fetchRef?.let { KeyValueRow("BBPS fetch ref", it) }
         }
     }
 }

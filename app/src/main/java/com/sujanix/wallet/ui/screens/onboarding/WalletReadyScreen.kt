@@ -135,8 +135,13 @@ private fun VirtualIdCard(profile: AgentProfile, balancePaise: Long) {
                 Text("Agent Virtual ID", style = MaterialTheme.typography.bodyMedium, color = SxColors.OnDarkMuted)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    profile.virtualId.replace("-", " - "),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold),
+                    profile.virtualId,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = if (profile.virtualId.length > 14) 17.sp else 22.sp,
+                        letterSpacing = if (profile.virtualId.length > 14) 0.5.sp else 1.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    maxLines = 1,
                     color = Color.White,
                 )
             }

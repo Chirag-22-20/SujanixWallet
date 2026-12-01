@@ -12,6 +12,9 @@ import com.sujanix.wallet.data.model.KycStatus
 import com.sujanix.wallet.data.model.LedgerEntry
 import com.sujanix.wallet.data.model.LedgerType
 import com.sujanix.wallet.data.model.MpinResult
+import com.sujanix.wallet.data.model.NoDuesException
+import com.sujanix.wallet.data.model.OtpPurpose
+import com.sujanix.wallet.data.model.SessionCheck
 import com.sujanix.wallet.data.model.OtpSession
 import com.sujanix.wallet.data.model.RegistrationDraft
 import com.sujanix.wallet.data.model.WalletCheck
@@ -90,14 +93,27 @@ class MockPaySprintBackend(
     override val hasMpin: StateFlow<Boolean> = derive { it.mpinHash != null }
     override val biometricEnabled: StateFlow<Boolean> = derive { it.biometricEnabled }
 
-    override suspend fun sendOtp(mobile: String): Result<OtpSession> {
+    override suspend fun sendOtp(mobile: String, purpose: OtpPurpose): Result<OtpSession> {
+        if (purpose == OtpPurpose.LOGIN) {
+            lookupAgent(mobile).onFailure { return Result.failure(it) }
+        }
         network()
         val otp = (100000 + random.nextInt(900000)).toString()
         pendingOtps[mobile] = otp
         return Result.success(OtpSession(mobile, if (demoMode) otp else null))
     }
 
-    override suspend fun verifyOtp(mobile: String, otp: String): Result<Unit> {
+    override suspend fun resendOtp(mobile: String, purpose: OtpPurpose): Result<OtpSession> = sendOtp(mobile, purpose)
+
+    override suspend fun ensureSession(): SessionCheck = SessionCheck.Valid
+
+    override suspend fun verifyOtp(mobile: String, otp: String, purpose: OtpPurpose): Result<Unit> {
+        val result = verifyCode(mobile, otp)
+        if (result.isSuccess && purpose == OtpPurpose.LOGIN) return bindDevice(mobile).map { }
+        return result
+    }
+
+    private suspend fun verifyCode(mobile: String, otp: String): Result<Unit> {
         network()
         val expected = pendingOtps[mobile]
             ?: return Result.failure(IllegalStateException("Code expired. Tap resend to get a new one."))
@@ -185,7 +201,7 @@ class MockPaySprintBackend(
         paidKeys.clear()
     }
 
-    override suspend fun lookupAgent(mobile: String): Result<String> {
+    private suspend fun lookupAgent(mobile: String): Result<String> {
         network()
         val existing = state.value.agent
         return if (existing != null && existing.mobile == mobile) {
@@ -195,7 +211,7 @@ class MockPaySprintBackend(
         }
     }
 
-    override suspend fun bindDevice(mobile: String): Result<AgentProfile> {
+    private suspend fun bindDevice(mobile: String): Result<AgentProfile> {
         network()
         val existing = state.value.agent
         if (existing == null || existing.mobile != mobile) {
@@ -428,8 +444,6 @@ class MockPaySprintBackend(
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"
         return "CC01" + (1..11).map { chars[random.nextInt(chars.length)] }.joinToString("")
     }
-
-    class NoDuesException(message: String) : Exception(message)
 
     private companion object {
         const val MAX_MPIN_ATTEMPTS = 5

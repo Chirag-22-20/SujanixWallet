@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sujanix.wallet.data.model.MpinResult
+import com.sujanix.wallet.data.model.SessionCheck
 import com.sujanix.wallet.data.repository.AuthRepository
 import com.sujanix.wallet.di.SessionManager
 import com.sujanix.wallet.ui.components.Biometrics
@@ -93,15 +94,32 @@ class LoginViewModel(private val auth: AuthRepository, private val session: Sess
 
     fun isLocked() = lockedUntil > System.currentTimeMillis()
 
-    fun submit(onSuccess: () -> Unit) {
+    /** MPIN/fingerprint is local; the Payzark token may still need an OTP refresh. */
+    private suspend fun continueSession(onSuccess: () -> Unit, onReauth: () -> Unit) {
+        when (val check = auth.ensureSession()) {
+            SessionCheck.Valid -> {
+                session.unlock()
+                onSuccess()
+            }
+            is SessionCheck.NeedsOtp -> {
+                session.pendingOtp = check.session
+                pin = ""
+                onReauth()
+            }
+            is SessionCheck.Failed -> {
+                error = check.message
+                errorTick++
+                pin = ""
+            }
+        }
+    }
+
+    fun submit(onSuccess: () -> Unit, onReauth: () -> Unit) {
         if (pin.length != 4 || verifying) return
         verifying = true
         viewModelScope.launch {
             when (val r = auth.verifyMpin(pin)) {
-                MpinResult.Success -> {
-                    session.unlock()
-                    onSuccess()
-                }
+                MpinResult.Success -> continueSession(onSuccess, onReauth)
                 is MpinResult.Invalid -> {
                     error = "Incorrect MPIN. ${r.attemptsLeft} attempt${if (r.attemptsLeft == 1) "" else "s"} left."
                     errorTick++
@@ -118,9 +136,12 @@ class LoginViewModel(private val auth: AuthRepository, private val session: Sess
         }
     }
 
-    fun biometricSuccess(onSuccess: () -> Unit) {
-        session.unlock()
-        onSuccess()
+    fun biometricSuccess(onSuccess: () -> Unit, onReauth: () -> Unit) {
+        verifying = true
+        viewModelScope.launch {
+            continueSession(onSuccess, onReauth)
+            verifying = false
+        }
     }
 
     fun signOutDevice(onDone: () -> Unit) {
@@ -133,7 +154,7 @@ class LoginViewModel(private val auth: AuthRepository, private val session: Sess
 }
 
 @Composable
-fun LoginScreen(onLoggedIn: () -> Unit, onForgotMpin: () -> Unit, onSignedOut: () -> Unit) {
+fun LoginScreen(onLoggedIn: () -> Unit, onReauth: () -> Unit, onForgotMpin: () -> Unit, onSignedOut: () -> Unit) {
     val vm = sxViewModel { LoginViewModel(it.authRepository, it.session) }
     val agent by vm.agent.collectAsState()
     val biometricEnabled by vm.biometricEnabled.collectAsState()
@@ -152,7 +173,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onForgotMpin: () -> Unit, onSignedOut: (
                 activity,
                 title = "Log in to Sujanix",
                 subtitle = agent?.virtualId ?: "",
-                onSuccess = { vm.biometricSuccess(onLoggedIn) },
+                onSuccess = { vm.biometricSuccess(onLoggedIn, onReauth) },
                 onError = { msg -> if (msg != null) scope.launch { snackbar.showSnackbar(msg) } },
             )
         }
@@ -165,7 +186,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onForgotMpin: () -> Unit, onSignedOut: (
             promptBiometric()
         }
     }
-    LaunchedEffect(vm.pin) { if (vm.pin.length == 4) vm.submit(onLoggedIn) }
+    LaunchedEffect(vm.pin) { if (vm.pin.length == 4) vm.submit(onLoggedIn, onReauth) }
     LaunchedEffect(vm.lockedUntil) {
         while (vm.lockedUntil > System.currentTimeMillis()) {
             now = System.currentTimeMillis()
@@ -217,7 +238,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onForgotMpin: () -> Unit, onSignedOut: (
         ) {
             PrimaryButton(
                 "Log in",
-                onClick = { vm.submit(onLoggedIn) },
+                onClick = { vm.submit(onLoggedIn, onReauth) },
                 enabled = vm.pin.length == 4 && lockedSeconds == 0L,
                 loading = vm.verifying,
                 modifier = Modifier.weight(1f),
@@ -247,7 +268,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onForgotMpin: () -> Unit, onSignedOut: (
             title = { Text("Not ${profile.firstName}?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "This removes ${profile.fullName}'s account from this phone. The agent wallet and history stay safe with PaySprint and can be restored by signing in again.",
+                    "This removes ${profile.fullName}'s account from this phone. The agent wallet stays safe with Payzark and is restored by signing in again. Collection history saved on this phone is cleared.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = SxColors.TextSecondary,
                 )

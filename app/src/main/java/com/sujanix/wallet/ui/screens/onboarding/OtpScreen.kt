@@ -122,7 +122,7 @@ fun OtpScreen(
                     Icon(Icons.Outlined.Sms, contentDescription = null, tint = SxColors.TextSecondary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Demo mode · code ${otp.demoOtp} · tap to fill",
+                        "Test mode · code ${otp.demoOtp} · tap to fill",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                         color = SxColors.TextSecondary,
                     )

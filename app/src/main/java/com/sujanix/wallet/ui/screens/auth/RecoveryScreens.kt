@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sujanix.wallet.data.model.OtpPurpose
 import com.sujanix.wallet.data.repository.AuthRepository
+import com.sujanix.wallet.di.SessionManager
 import com.sujanix.wallet.ui.components.FieldLabel
 import com.sujanix.wallet.ui.components.FormScaffold
 import com.sujanix.wallet.ui.components.HelperText
@@ -56,7 +58,7 @@ class ExistingAccountViewModel(private val auth: AuthRepository) : ViewModel() {
         private set
     var otpStage by mutableStateOf(false)
         private set
-    val otp = OtpController(viewModelScope, auth)
+    val otp = OtpController(viewModelScope, auth, OtpPurpose.LOGIN)
 
     fun onMobile(v: String) {
         mobile = v.filter(Char::isDigit).take(10)
@@ -65,13 +67,8 @@ class ExistingAccountViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun submitMobile() {
         Validators.mobile(mobile)?.let { error = it; return }
-        checking = true
-        viewModelScope.launch {
-            auth.lookupAgent(mobile)
-                .onSuccess { otp.send(mobile, onSent = { otpStage = true }, onError = { error = it }) }
-                .onFailure { error = it.message }
-            checking = false
-        }
+        // /agent/agentlogin sends the OTP, or 404s when the number isn't registered.
+        otp.send(mobile, onSent = { otpStage = true }, onError = { error = it })
     }
 
     fun backToMobile() {
@@ -79,7 +76,8 @@ class ExistingAccountViewModel(private val auth: AuthRepository) : ViewModel() {
     }
 
     fun verify(onSignedIn: () -> Unit) {
-        otp.verify { auth.bindDevice(mobile).map { }.onSuccess { onSignedIn() } }
+        // A LOGIN verify signs the device in (token + /agent/me).
+        otp.verify { Result.success(Unit).onSuccess { onSignedIn() } }
     }
 }
 
@@ -139,7 +137,7 @@ fun ExistingAccountScreen(onBack: () -> Unit, onSignedIn: () -> Unit) {
 // ------------------------------------------------------------- Forgot MPIN
 
 class ForgotMpinViewModel(private val auth: AuthRepository) : ViewModel() {
-    val otp = OtpController(viewModelScope, auth)
+    val otp = OtpController(viewModelScope, auth, OtpPurpose.LOGIN)
     private var started = false
 
     fun start() {
@@ -163,6 +161,43 @@ fun ForgotMpinScreen(onBack: () -> Unit, onVerified: () -> Unit) {
         header = { PlainBackHeader(onBack) },
         title = "Reset your MPIN",
         buttonText = "Verify",
+        onVerify = { vm.verify(onVerified) },
+        onChangeNumber = null,
+    )
+}
+
+// ------------------------------------------------------------- Session re-auth (token expired)
+
+class ReAuthViewModel(private val auth: AuthRepository, private val session: SessionManager) : ViewModel() {
+    val otp = OtpController(viewModelScope, auth, OtpPurpose.LOGIN)
+    private var started = false
+
+    fun start() {
+        if (started) return
+        started = true
+        val pending = session.pendingOtp
+        session.pendingOtp = null
+        if (pending != null) otp.startWith(pending) else auth.agent.value?.mobile?.let { otp.send(it) }
+    }
+
+    fun verify(onVerified: () -> Unit) {
+        otp.verify {
+            session.unlock()
+            Result.success(Unit).onSuccess { onVerified() }
+        }
+    }
+}
+
+/** Shown after the MPIN when the 12-hour Payzark token has expired. */
+@Composable
+fun ReAuthScreen(onBack: () -> Unit, onVerified: () -> Unit) {
+    val vm = sxViewModel { ReAuthViewModel(it.authRepository, it.session) }
+    LaunchedEffect(Unit) { vm.start() }
+    OtpScreen(
+        otp = vm.otp,
+        header = { PlainBackHeader(onBack) },
+        title = "Verify it\u2019s you",
+        buttonText = "Verify & continue",
         onVerify = { vm.verify(onVerified) },
         onChangeNumber = null,
     )

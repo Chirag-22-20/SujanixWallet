@@ -17,6 +17,7 @@ object Validators {
             v.isEmpty() -> "Enter your full name"
             v.length < 3 -> "Name looks too short"
             !nameRegex.matches(v) -> "Use letters only, as on your Aadhaar"
+            !v.contains(' ') -> "Enter your first and last name"
             else -> null
         }
     }

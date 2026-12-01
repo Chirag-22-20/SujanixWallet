@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sujanix.wallet.data.mock.MockPaySprintBackend
+import com.sujanix.wallet.data.model.NoDuesException
 import com.sujanix.wallet.data.model.Bill
 import com.sujanix.wallet.data.model.BillCollection
 import com.sujanix.wallet.data.model.Biller
@@ -113,7 +113,7 @@ class CollectViewModel(
                     onFetched()
                 }
                 .onFailure {
-                    if (it is MockPaySprintBackend.NoDuesException) fetchInfo = it.message else fetchError = it.message
+                    if (it is NoDuesException) fetchInfo = it.message else fetchError = it.message
                 }
             fetching = false
         }

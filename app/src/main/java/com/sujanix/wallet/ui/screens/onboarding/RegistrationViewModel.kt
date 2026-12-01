@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sujanix.wallet.data.model.OtpPurpose
 import com.sujanix.wallet.data.model.RegistrationDraft
 import com.sujanix.wallet.data.repository.AuthRepository
 import kotlinx.serialization.json.Json
@@ -27,7 +28,7 @@ class RegistrationViewModel(
     var sendError by mutableStateOf<String?>(null)
         private set
 
-    val otp = OtpController(viewModelScope, auth)
+    val otp = OtpController(viewModelScope, auth, OtpPurpose.REGISTER)
 
     val divisions = listOf(
         "Mysuru – North", "Mysuru – South", "Mysuru – East", "Mysuru – West",

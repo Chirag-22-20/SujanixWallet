@@ -9,7 +9,7 @@ enum class AgentType(val label: String) {
 }
 
 @Serializable
-enum class KycStatus(val label: String) { SUBMITTED("KYC submitted"), VERIFIED("KYC verified") }
+enum class KycStatus(val label: String) { SUBMITTED("KYC under review"), VERIFIED("KYC verified"), REJECTED("KYC rejected") }
 
 @Serializable
 data class AgentProfile(
@@ -25,6 +25,12 @@ data class AgentProfile(
     val virtualId: String,
     val registeredAt: Long,
     val kycStatus: KycStatus = KycStatus.SUBMITTED,
+    /** Payzark wallet id (e.g. WALLDEMO0001). */
+    val walletId: String? = null,
+    /** UPI id agents can be paid on (e.g. PAYZARK.9999999999@icici). */
+    val upiId: String? = null,
+    /** Virtual bank account that credits the agent wallet. */
+    val virtualAccountNo: String? = null,
 ) {
     val firstName: String get() = fullName.trim().substringBefore(' ')
     val initials: String
@@ -76,12 +82,13 @@ data class Bill(
     val consumerId: String,
     val consumerName: String,
     val billNumber: String,
-    val billDate: Long,
+    /** Not returned by Payzark yet; null hides the row. */
+    val billDate: Long?,
     val dueDate: Long,
-    val billPeriod: String,
-    val unitsConsumed: Int,
+    val billPeriod: String?,
+    val unitsConsumed: Int?,
     val amountPaise: Long,
-    val fetchRef: String,
+    val fetchRef: String?,
     /** Set when this bill number already has a successful/pending payment (duplicate guard). */
     val existingPayment: BillCollection? = null,
 )
@@ -106,6 +113,10 @@ data class BillCollection(
     val agentVirtualId: String,
     val receiptSent: Boolean = false,
     val failureReason: String? = null,
+    val utr: String? = null,
+    val bankRefNo: String? = null,
+    val billerId: String? = null,
+    val dueDate: Long? = null,
 )
 
 @Serializable
@@ -145,6 +156,20 @@ enum class FundingSource(val title: String, val subtitle: String) {
     MASTER_WALLET("Sujanix master wallet", "Instant allocation from your parent account"),
     UPI("UPI / Net banking", "Pay via PaySprint secure gateway"),
 }
+
+/** Registration verifies the number with the /sms endpoints; login uses /agent/agentlogin + verifylogin. */
+enum class OtpPurpose { REGISTER, LOGIN }
+
+/** Result of checking the server session after a local MPIN / fingerprint unlock. */
+sealed interface SessionCheck {
+    data object Valid : SessionCheck
+    /** The token expired: an OTP has been sent to [session].mobile and must be verified. */
+    data class NeedsOtp(val session: OtpSession) : SessionCheck
+    data class Failed(val message: String) : SessionCheck
+}
+
+/** Bill fetch found nothing to pay. */
+class NoDuesException(message: String) : Exception(message)
 
 data class OtpSession(val mobile: String, val demoOtp: String?, val resendAfterSeconds: Int = 30)
 

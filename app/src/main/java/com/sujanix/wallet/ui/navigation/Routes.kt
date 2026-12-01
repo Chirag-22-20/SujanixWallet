@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class SetMpin(val reset: Boolean = false)
 @Serializable data object Login
 @Serializable data object ForgotMpin
+@Serializable data object ReAuth
 
 @Serializable data object Main
 

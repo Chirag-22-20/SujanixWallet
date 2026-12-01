@@ -22,6 +22,7 @@ import com.sujanix.wallet.ui.components.LocalSnackbar
 import com.sujanix.wallet.ui.screens.auth.ExistingAccountScreen
 import com.sujanix.wallet.ui.screens.auth.ForgotMpinScreen
 import com.sujanix.wallet.ui.screens.auth.LoginScreen
+import com.sujanix.wallet.ui.screens.auth.ReAuthScreen
 import com.sujanix.wallet.ui.screens.auth.SetMpinScreen
 import com.sujanix.wallet.ui.screens.collect.BillDetailsScreen
 import com.sujanix.wallet.ui.screens.collect.CollectEnterScreen
@@ -156,6 +157,7 @@ fun AppNavHost(startDestination: Any, navController: NavHostController = remembe
         composable<Login> {
             LoginScreen(
                 onLoggedIn = { navController.resetTo(Main) },
+                onReauth = { navController.navigate(ReAuth) },
                 onForgotMpin = { navController.navigate(ForgotMpin) },
                 onSignedOut = { navController.resetTo(Welcome) },
             )
@@ -169,6 +171,13 @@ fun AppNavHost(startDestination: Any, navController: NavHostController = remembe
                         popUpTo<ForgotMpin> { inclusive = true }
                     }
                 },
+            )
+        }
+
+        composable<ReAuth> {
+            ReAuthScreen(
+                onBack = { navController.popBackStack() },
+                onVerified = { navController.resetTo(Main) },
             )
         }
 

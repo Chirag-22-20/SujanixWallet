@@ -143,10 +143,13 @@ fun ProfileTab(actions: MainActions) {
         SxCard(padding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
             KeyValueRow("Mobile", profile.formattedMobile)
             KeyValueRow("Email", profile.email ?: "—")
-            KeyValueRow("Date of birth", profile.dob)
-            KeyValueRow("Aadhaar", "XXXX XXXX ${profile.aadhaarLast4}")
-            KeyValueRow("PAN", profile.pan.take(2) + "•••••" + profile.pan.takeLast(3))
+            KeyValueRow("Date of birth", profile.dob.ifBlank { "—" })
+            KeyValueRow("Aadhaar", if (profile.aadhaarLast4.isBlank()) "—" else "XXXX XXXX ${profile.aadhaarLast4}")
+            KeyValueRow("PAN", if (profile.pan.length < 10) "—" else profile.pan.take(2) + "•••••" + profile.pan.takeLast(3))
             KeyValueRow("Address", profile.address)
+            profile.walletId?.let { KeyValueRow("Wallet ID", it) }
+            profile.upiId?.let { KeyValueRow("UPI ID", it) }
+            profile.virtualAccountNo?.let { KeyValueRow("Virtual account", it) }
         }
 
         SectionLabel("Security")
@@ -193,7 +196,7 @@ fun ProfileTab(actions: MainActions) {
             SettingRow(
                 Icons.Outlined.PhonelinkErase,
                 "Remove account from this phone",
-                "Your wallet and history stay safe",
+                "Your wallet stays safe; sign in again with OTP",
                 tint = SxColors.Error,
                 onClick = { confirmRemove = true },
             )
@@ -241,7 +244,7 @@ fun ProfileTab(actions: MainActions) {
             title = { Text("Remove account?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "You'll need your mobile number and an OTP to sign in again. Your wallet balance and collection history are kept.",
+                    "You'll need your mobile number and an OTP to sign in again. Your wallet balance stays safe with Payzark; collection history saved on this phone is cleared.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = SxColors.TextSecondary,
                 )

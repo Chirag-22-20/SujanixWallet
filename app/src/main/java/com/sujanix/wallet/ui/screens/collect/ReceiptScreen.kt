@@ -208,6 +208,8 @@ private fun ReceiptCard(item: BillCollection) {
         HorizontalDivider(color = SxColors.BorderSubtle, thickness = 1.5.dp, modifier = Modifier.padding(horizontal = 18.dp))
         Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             KeyValueRow("BBPS txn ID", item.bbpsRef ?: if (item.status == CollectionStatus.FAILED) "Not issued" else "Pending")
+            item.utr?.let { KeyValueRow("UTR", it) }
+            item.bankRefNo?.let { KeyValueRow("Bank ref", it) }
             KeyValueRow("Sujanix ref", item.txnRef)
             KeyValueRow("Agent ID", item.agentVirtualId)
             KeyValueRow("Initiated", formatDateTime(item.createdAt))
@@ -250,6 +252,8 @@ fun receiptText(c: BillCollection): String = buildString {
     appendLine("Bill number: ${c.billNumber}")
     appendLine("Amount paid: ${formatInr(c.amountPaise)} (${c.paymentMode})")
     appendLine("BBPS txn ID: ${c.bbpsRef ?: "Not issued"}")
+    c.utr?.let { appendLine("UTR: $it") }
+    c.bankRefNo?.let { appendLine("Bank ref: $it") }
     appendLine("Sujanix ref: ${c.txnRef}")
     appendLine("Date: ${formatDateTime(c.updatedAt)}")
     appendLine("Agent: ${c.agentVirtualId}")

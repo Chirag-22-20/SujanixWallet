@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.sujanix.wallet.data.model.OtpPurpose
+import com.sujanix.wallet.data.model.OtpSession
 import com.sujanix.wallet.data.repository.AuthRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -11,7 +13,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Shared OTP state machine: send, resend countdown, entry and verification. */
-class OtpController(private val scope: CoroutineScope, private val auth: AuthRepository) {
+class OtpController(
+    private val scope: CoroutineScope,
+    private val auth: AuthRepository,
+    private val purpose: OtpPurpose,
+) {
     var mobile by mutableStateOf("")
         private set
     var code by mutableStateOf("")
@@ -37,11 +43,9 @@ class OtpController(private val scope: CoroutineScope, private val auth: AuthRep
         sending = true
         error = null
         scope.launch {
-            auth.sendOtp(mobile)
+            auth.sendOtp(mobile, purpose)
                 .onSuccess { session ->
-                    code = ""
-                    demoOtp = session.demoOtp
-                    startTimer(session.resendAfterSeconds)
+                    startWith(session)
                     onSent()
                 }
                 .onFailure { onError(it.message ?: "Could not send the code") }
@@ -49,9 +53,27 @@ class OtpController(private val scope: CoroutineScope, private val auth: AuthRep
         }
     }
 
+    /** Uses a code that was already sent elsewhere (e.g. by the expired-session check). */
+    fun startWith(session: OtpSession) {
+        mobile = session.mobile
+        code = ""
+        demoOtp = session.demoOtp
+        startTimer(session.resendAfterSeconds)
+    }
+
     fun resend() {
-        if (resendIn > 0) return
-        send(mobile)
+        if (resendIn > 0 || sending) return
+        sending = true
+        error = null
+        scope.launch {
+            auth.resendOtp(mobile, purpose)
+                .onSuccess { startWith(it) }
+                .onFailure {
+                    error = it.message ?: "Could not resend the code"
+                    errorTick++
+                }
+            sending = false
+        }
     }
 
     fun input(digit: Char) {
@@ -78,7 +100,7 @@ class OtpController(private val scope: CoroutineScope, private val auth: AuthRep
         verifying = true
         error = null
         scope.launch {
-            val result = auth.verifyOtp(mobile, code).fold(onSuccess = { then() }, onFailure = { Result.failure(it) })
+            val result = auth.verifyOtp(mobile, code, purpose).fold(onSuccess = { then() }, onFailure = { Result.failure(it) })
             result.onFailure {
                 error = it.message ?: "Verification failed"
                 errorTick++

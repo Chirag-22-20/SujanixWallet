@@ -10,9 +10,15 @@ ViewModel + StateFlow · DataStore · kotlinx.serialization · BiometricPrompt �
 
 ## Status
 
-The UI and the full workflow are complete and run against an **in-app mock backend**
-(`MockPaySprintBackend`). The PaySprint / BBPS API layer will be plugged in next; the UI only
-depends on the repository interfaces, so no screen changes are needed.
+The app runs against the **Payzark test server** (`PayzarkBackend`, base URL in
+`app/build.gradle.kts` → `PAYZARK_BASE_URL`). Set `USE_MOCK_BACKEND` to `true` to run fully
+offline on the in-app mock (`MockPaySprintBackend`).
+
+Test login: mobile `9999999999`, OTP `123456` (shared test account). In test mode the server
+returns every OTP, and the app shows it as "Test mode · code … · tap to fill".
+
+Still kept on the phone until the backend adds APIs: MPIN, collection history, the wallet
+ledger, and email / DOB / division. The agent wallet is not debited by `payBill` yet.
 
 ## Flows
 
@@ -29,7 +35,7 @@ wallet and the Sujanix BBPS wallet have enough balance; receipt only after BBPS 
 duplicate bill payments blocked; failed payments reversed to the wallet; every wallet movement has
 a unique reference.
 
-## Demo data (mock backend)
+## Demo data (mock backend only)
 
 * The OTP is shown on screen in demo mode (tap to fill).
 * Any 7–12 digit Consumer ID returns a bill. IDs ending `000` → no dues · ending `7` → pending at
@@ -37,11 +43,13 @@ a unique reference.
   → biller outage.
 * New agents start with ₹0.00; use **Add funds** before collecting.
 
-## Plugging in the real API
+## API layer
 
-1. Implement `AuthRepository`, `WalletRepository` and `BillRepository`
-   (`data/repository/Repositories.kt`) against PaySprint / BBPS.
-2. Swap the implementation in `di/AppContainer.kt` and set `demoMode = false`.
+* `data/remote/PayzarkApi.kt`: OkHttp client, Bearer / `AGENT-ID` headers, provider-envelope
+  unwrapping, `{status:false, MSG}` error mapping.
+* `data/remote/TokenVault.kt`: access token encrypted with an Android Keystore AES-GCM key.
+* `data/payzark/PayzarkBackend.kt`: implements the three repository interfaces on Payzark.
+* A 401 / expired token locks the app; after the MPIN the agent confirms an OTP (re-auth).
 
 ## Project layout
 
@@ -49,7 +57,9 @@ a unique reference.
 app/src/main/java/com/sujanix/wallet/
   data/model         domain models
   data/repository    repository contracts (API boundary)
-  data/mock          mock PaySprint + BBPS backend (persisted)
+  data/remote        Payzark HTTP client + token vault
+  data/payzark       Payzark-backed repositories
+  data/mock          offline mock backend (USE_MOCK_BACKEND)
   data/local         DataStore persistence
   di                 AppContainer, SessionManager
   ui/theme           colours, Inter typography, shapes

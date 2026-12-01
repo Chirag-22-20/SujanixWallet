@@ -29,6 +29,20 @@ data class PersistedState(
     val collections: List<BillCollection> = emptyList(),
     val ledger: List<LedgerEntry> = emptyList(),
     val walletUpdatedAt: Long = 0,
+    /** Keystore-encrypted Payzark access token. */
+    val tokenEnc: String? = null,
+    /** Registration fields Payzark has no place for yet, keyed by mobile number. */
+    val extras: Map<String, LocalAgentExtras> = emptyMap(),
+)
+
+@Serializable
+data class LocalAgentExtras(
+    val email: String? = null,
+    val dob: String = "",
+    val division: String = "",
+    val agentType: com.sujanix.wallet.data.model.AgentType = com.sujanix.wallet.data.model.AgentType.FIELD_COLLECTOR,
+    val aadhaarLast4: String = "",
+    val pan: String = "",
 )
 
 /** Single JSON document persisted in DataStore. */

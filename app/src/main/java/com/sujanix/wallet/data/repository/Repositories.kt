@@ -7,8 +7,10 @@ import com.sujanix.wallet.data.model.Biller
 import com.sujanix.wallet.data.model.FundingSource
 import com.sujanix.wallet.data.model.LedgerEntry
 import com.sujanix.wallet.data.model.MpinResult
+import com.sujanix.wallet.data.model.OtpPurpose
 import com.sujanix.wallet.data.model.OtpSession
 import com.sujanix.wallet.data.model.RegistrationDraft
+import com.sujanix.wallet.data.model.SessionCheck
 import com.sujanix.wallet.data.model.WalletCheck
 import com.sujanix.wallet.data.model.WalletSnapshot
 import kotlinx.coroutines.flow.StateFlow
@@ -25,8 +27,11 @@ interface AuthRepository {
     val hasMpin: StateFlow<Boolean>
     val biometricEnabled: StateFlow<Boolean>
 
-    suspend fun sendOtp(mobile: String): Result<OtpSession>
-    suspend fun verifyOtp(mobile: String, otp: String): Result<Unit>
+    suspend fun sendOtp(mobile: String, purpose: OtpPurpose): Result<OtpSession>
+    suspend fun resendOtp(mobile: String, purpose: OtpPurpose): Result<OtpSession>
+
+    /** For [OtpPurpose.LOGIN] a successful verify also signs this device in (token + profile). */
+    suspend fun verifyOtp(mobile: String, otp: String, purpose: OtpPurpose): Result<Unit>
 
     /** Registers the agent with PaySprint: creates the Virtual ID and the agent wallet. */
     suspend fun registerAgent(draft: RegistrationDraft): Result<AgentProfile>
@@ -38,11 +43,11 @@ interface AuthRepository {
     /** Removes the agent from this device ("Not you?"). The PaySprint account is kept. */
     suspend fun signOutDevice()
 
-    /** Checks that an agent account exists for [mobile]; returns the agent's name. */
-    suspend fun lookupAgent(mobile: String): Result<String>
-
-    /** Signs this device in as the existing agent after OTP verification. */
-    suspend fun bindDevice(mobile: String): Result<AgentProfile>
+    /**
+     * Called after a local MPIN / fingerprint unlock: confirms the server token is still valid,
+     * otherwise starts an OTP re-login.
+     */
+    suspend fun ensureSession(): SessionCheck
 }
 
 interface WalletRepository {
